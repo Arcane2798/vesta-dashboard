@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Google accounts that may use the dashboard. PUT YOUR OWN GMAIL HERE
+    // (add more, separated by commas, e.g. your supervisor's).
+    function allowedGoogleEmails() {
+      return ['your.email@gmail.com'];
+    }
+
+    // Is an ALLOWED person logged in?
+    // - Email/password users: yes (they can only be created by you in the Firebase console).
+    // - Google users: only if their verified email is on the list above.
+    //   (Anyone can "log in" with Google, but everyone else is blocked from all data.)
+    function signedIn() {
+      return request.auth != null && (
+        request.auth.token.firebase.sign_in_provider == 'password'
+        || (request.auth.token.email_verified == true
+            && request.auth.token.email in allowedGoogleEmails())
+      );
+    }
+
+    // Violations and photos: logged-in users may READ them.
+    // Nobody may write them from the website. Only the Python program writes them,
+    // and it uses the secret service account key, which skips these rules.
+    match /violations/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /snapshots/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // The heartbeat of the detection program: read only
+    match /system/status {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // The alert settings: logged-in users may read and change them,
+    // but only with sensible numbers.
+    match /system/settings {
+      allow read: if signedIn();
+      allow write: if signedIn()
+        && request.resource.data.confidence is number
+        && request.resource.data.confidence > 0
+        && request.resource.data.confidence < 1
+        && request.resource.data.persistenceSeconds is number
+        && request.resource.data.persistenceSeconds > 0
+        && request.resource.data.persistencePercent is number
+        && request.resource.data.persistencePercent > 0
+        && request.resource.data.persistencePercent <= 100
+        && request.resource.data.cooldownSeconds is number
+        && request.resource.data.cooldownSeconds >= 0;
+    }
+
+    // Everything else is closed
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

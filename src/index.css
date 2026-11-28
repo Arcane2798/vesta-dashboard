@@ -1,0 +1,46 @@
+@import 'tailwindcss';
+
+/* The VESTA colours and fonts. Use them in classes, e.g. bg-accent, text-navy, font-mono. */
+@theme {
+  --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+
+  --color-accent: #f2551d; /* hi-vis orange: main colour, also "no hard hat" */
+  --color-accent-soft: #fff0e9;
+  --color-navy: #1f2a5c; /* "no vest" */
+  --color-ink: #16181d; /* main text and the sidebar */
+  --color-muted: #6f6b66; /* secondary text */
+  --color-line: #e7e5e0; /* card borders */
+  --color-page: #f5f4f0; /* page background */
+  --color-good: #2f9e5b;
+  --color-good-soft: #e6f4ec;
+  --color-bad: #d93f3f;
+  --color-bad-soft: #fbeaea;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* In the "components" layer so Tailwind classes (e.g. text-accent) can still override them */
+@layer components {
+  /* A white box with a thin border (every panel on the dashboard) */
+  .card {
+    background: #fff;
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+  }
+
+  /* The small uppercase labels, e.g. "VIOLATION TRENDS" */
+  .label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #4a4744;
+  }
+}
