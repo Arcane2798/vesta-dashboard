@@ -20,6 +20,8 @@ export default defineConfig(({ mode }) => ({
           }
         : {},
   },
+  // ONNX Runtime Web loads its .wasm files itself; Vite's pre-bundling would break those paths
+  optimizeDeps: { exclude: ['onnxruntime-web'] },
   build: {
     chunkSizeWarningLimit: 1500, // Firebase + Chart.js are big; this hides a harmless warning
   },

@@ -1,5 +1,6 @@
 // App.jsx
 // The "map" of the website: which page to show for which address.
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './context/AuthProvider'
 import Layout from './components/Layout'
@@ -8,6 +9,9 @@ import OverviewPage from './pages/OverviewPage'
 import ViolationsPage from './pages/ViolationsPage'
 import ReportsPage from './pages/ReportsPage'
 import SettingsPage from './pages/SettingsPage'
+
+// Loaded only when opened, because the model runtime (ONNX Runtime Web) is large
+const InferencePage = lazy(() => import('./pages/InferencePage'))
 
 export default function App() {
   return (
@@ -21,6 +25,14 @@ export default function App() {
             <Route path="/violations" element={<ViolationsPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route
+              path="/detect"
+              element={
+                <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+                  <InferencePage />
+                </Suspense>
+              }
+            />
           </Route>
           {/* Any unknown address goes back to the Overview */}
           <Route path="*" element={<Navigate to="/" replace />} />

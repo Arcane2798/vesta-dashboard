@@ -9,12 +9,13 @@ import ProtectedRoute from './ProtectedRoute'
 import LiveIndicator from './LiveIndicator'
 import LiveToast from './LiveToast'
 import Logo from './Logo'
-import { EventsIcon, LogoutIcon, OverviewIcon, ReportsIcon, SettingsIcon } from './Icons'
+import { DetectIcon, EventsIcon, LogoutIcon, OverviewIcon, ReportsIcon, SettingsIcon } from './Icons'
 
 const PAGES = [
   { to: '/', label: 'Overview', Icon: OverviewIcon },
   { to: '/violations', label: 'Events', Icon: EventsIcon },
   { to: '/reports', label: 'Reports', Icon: ReportsIcon },
+  { to: '/detect', label: 'Detect', Icon: DetectIcon },
   { to: '/settings', label: 'Settings', Icon: SettingsIcon },
 ]
 
