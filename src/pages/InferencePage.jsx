@@ -520,7 +520,7 @@ export default function InferencePage() {
           <section className="card p-4">
             <p className="label">Model</p>
             <div className="mt-2 grid grid-cols-2 gap-3">
-              <Stat label="Model" value="YOLOv11n (baseline)" />
+              <Stat label="Model" value="YOLOv11n (class-weighted)" />
               <Stat label="Input" value="640 × 640" />
               <Stat
                 label="Runs on"
