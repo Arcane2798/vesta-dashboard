@@ -1,9 +1,9 @@
 // InferencePage.jsx
-// Runs the trained YOLOv11n model directly in the browser (no server needed) on an image,
-// a video file or the webcam, draws the detections and applies the compliance rule.
-// Results on this page are NOT saved to Firestore: it is for trying the model out.
+// Runs VESTA's detection directly in the browser (no server needed) on an image, a video file
+// or the webcam, with the same steps as the Python detector: COCO persons → PPE model on each
+// person crop → head/torso rule. Results on this page are NOT saved to Firestore.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CLASSES, CLASS_COLORS, checkCompliance, detect, loadModel } from '../utils/yolo'
+import { CLASSES, CLASS_COLORS, checkCompliance, detect, detectPersonFirst, loadModels } from '../utils/yolo'
 import { CameraIcon, DownloadIcon } from '../components/Icons'
 
 const SOURCES = [
@@ -34,15 +34,22 @@ function drawFrame(canvas, source, w, h, boxes, compliance, rule) {
     for (const wk of compliance.workers) personColor.set(wk.box, wk.compliant ? '#2f9e5b' : '#d93f3f')
   }
 
+  const personText = new Map()
+  if (rule === 'person') {
+    for (const wk of compliance.workers) {
+      personText.set(wk.box, wk.compliant ? 'COMPLIANT' : `NON-COMPLIANT: ${wk.missing.join(', ')}`)
+    }
+  }
+
   for (const b of boxes) {
     const color = personColor.get(b) ?? CLASS_COLORS[b.label]
     ctx.strokeStyle = color
     ctx.lineWidth = b.label === 'person' ? line + 1 : line
-    if (b.label === 'person') ctx.setLineDash([line * 4, line * 2])
+    if (b.label === 'person' && rule !== 'person') ctx.setLineDash([line * 4, line * 2])
     ctx.strokeRect(b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1)
     ctx.setLineDash([])
 
-    const text = `${b.label} ${(b.confidence * 100).toFixed(0)}%`
+    const text = personText.get(b) ?? `${b.label} ${(b.confidence * 100).toFixed(0)}%`
     const tw = ctx.measureText(text).width + 8
     const th = font + 6
     const ty = b.y1 - th < 0 ? b.y1 : b.y1 - th
@@ -88,7 +95,7 @@ function Stat({ label, value }) {
 export default function InferencePage() {
   const [model, setModel] = useState({ status: 'loading' }) // loading | ready | error
   const [source, setSource] = useState('image')
-  const [confidence, setConfidence] = useState(0.4)
+  const [confidence, setConfidence] = useState(0.3)
   const [iouThreshold, setIouThreshold] = useState(0.7)
   const [rule, setRule] = useState('person') // person | any
   const [result, setResult] = useState(null) // { boxes, timing, compliance }
@@ -108,7 +115,7 @@ export default function InferencePage() {
   // 1. Load the model once
   useEffect(() => {
     let cancelled = false
-    loadModel()
+    loadModels()
       .then((m) => !cancelled && setModel({ status: 'ready', ...m }))
       .catch((err) => !cancelled && setModel({ status: 'error', error: err.message }))
     return () => {
@@ -120,16 +127,27 @@ export default function InferencePage() {
   const runOnce = useCallback(
     async (el, w, h) => {
       const { confidence: conf, iouThreshold: iouT, rule: r } = settingsRef.current
-      const { boxes, timing } = await detect(model.session, el, w, h, {
-        confidence: conf,
-        iouThreshold: iouT,
-      })
-      const compliance = checkCompliance(boxes)
+      const opts = { confidence: conf, iouThreshold: iouT }
+      let boxes
+      let timing
+      let compliance
+      if (r === 'person') {
+        // Same steps as vesta_detect.py: COCO persons, then the PPE model on each person crop
+        const out = await detectPersonFirst(model, el, w, h, opts)
+        compliance = checkCompliance(out.boxes, out.persons)
+        boxes = [...out.persons, ...out.boxes]
+        timing = out.timing
+      } else {
+        const out = await detect(model.session, el, w, h, opts)
+        compliance = checkCompliance(out.boxes)
+        boxes = out.boxes
+        timing = out.timing
+      }
       if (canvasRef.current) drawFrame(canvasRef.current, el, w, h, boxes, compliance, r)
       setResult({ boxes, timing, compliance })
       return timing
     },
-    [model.session],
+    [model],
   )
 
   // Stop the video loop and the webcam
@@ -339,7 +357,7 @@ export default function InferencePage() {
                 {!ready ? (
                   <p className="text-sm">
                     {model.status === 'loading'
-                      ? 'Loading the model (10 MB)…'
+                      ? 'Loading the models (21 MB)…'
                       : `The model could not be loaded: ${model.error}`}
                   </p>
                 ) : source === 'webcam' ? (
@@ -465,9 +483,9 @@ export default function InferencePage() {
                 )}
 
                 <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3">
-                  <Stat label="Inference" value={`${result.timing.infer.toFixed(0)} ms`} />
                   <Stat label="Total per frame" value={`${result.timing.total.toFixed(0)} ms`} />
-                  <Stat label="Pre / post" value={`${result.timing.pre.toFixed(0)} / ${result.timing.post.toFixed(0)} ms`} />
+                  <Stat label="Model passes" value={result.timing.passes} />
+                  <Stat label="Persons" value={counts.person} />
                   <Stat label="Boxes" value={result.boxes.length} />
                 </div>
               </>
@@ -483,7 +501,7 @@ export default function InferencePage() {
               min={0.05}
               max={0.95}
               step={0.05}
-              help="Boxes below this confidence are hidden."
+              help="PPE boxes below this confidence are hidden (0.30 = same as the detector). Persons use 0.40."
             />
             <Slider
               label="NMS IoU threshold"
@@ -497,8 +515,16 @@ export default function InferencePage() {
             <div className="pt-2">
               <p className="text-sm font-medium">Compliance rule</p>
               {[
-                ['person', 'Person-first (Section 3.9.2)', 'Each detected person needs a hard hat and a vest.'],
-                ['any', 'Any violation box', 'Any “no helmet” or “no vest” box counts, with or without a person.'],
+                [
+                  'person',
+                  'Person-first, as in the detector',
+                  'Finds each person, zooms in, and checks for a hard hat on the head and a vest on the torso.',
+                ],
+                [
+                  'any',
+                  'Full frame (PPE model only)',
+                  'Whole frame at 640 px; any “no helmet” or “no vest” box counts. Misses small workers.',
+                ],
               ].map(([id, title, help]) => (
                 <label key={id} className="mt-2 flex cursor-pointer gap-2">
                   <input
@@ -520,8 +546,8 @@ export default function InferencePage() {
           <section className="card p-4">
             <p className="label">Model</p>
             <div className="mt-2 grid grid-cols-2 gap-3">
-              <Stat label="Model" value="YOLOv11n (class-weighted)" />
-              <Stat label="Input" value="640 × 640" />
+              <Stat label="PPE model" value="YOLOv11n (class-weighted)" />
+              <Stat label="Person model" value="YOLOv11n (COCO)" />
               <Stat
                 label="Runs on"
                 value={ready ? model.backend : model.status === 'loading' ? 'loading…' : 'error'}
