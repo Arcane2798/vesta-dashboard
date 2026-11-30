@@ -1,9 +1,13 @@
 // OverviewPage.jsx
 // The main dashboard page: a row of numbers, the violation mix, the trend lines,
 // a camera × day heatmap, violations by hour and the latest events.
+// The "Generate report" button opens the report window (period summary, CSV, PDF).
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, Doughnut, Line } from 'react-chartjs-2'
 import KpiStrip from '../components/KpiStrip'
+import ReportModal from '../components/ReportModal'
+import { ReportsIcon } from '../components/Icons'
 import Snapshot from '../components/Snapshot'
 import { useViolations } from '../hooks/useFirestore'
 import { TYPE_COLORS } from '../utils/chartSetup'
@@ -23,6 +27,7 @@ const TREND_DAYS = 14 // days shown in the trend chart and heatmap
 
 export default function OverviewPage() {
   const { violations, loading, error } = useViolations(TREND_DAYS)
+  const [showReport, setShowReport] = useState(false)
 
   if (loading) return <p className="text-muted">Loading data…</p>
   if (error) return <p className="text-bad">Could not load data: {error}</p>
@@ -72,10 +77,19 @@ export default function OverviewPage() {
           <h1 className="text-xl font-semibold tracking-tight">Safety overview</h1>
           <p className="text-sm text-muted">PPE non-compliance across all cameras. Updates live.</p>
         </div>
-        <p className="hidden font-mono text-[11px] text-muted lg:block">
-          Last {PERIOD} days vs the {PERIOD} days before
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="hidden font-mono text-[11px] text-muted lg:block">
+            Last {PERIOD} days vs the {PERIOD} days before
+          </p>
+          <button
+            onClick={() => setShowReport(true)}
+            className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:brightness-110"
+          >
+            <ReportsIcon size={16} /> Generate report
+          </button>
+        </div>
       </div>
+      {showReport && <ReportModal onClose={() => setShowReport(false)} />}
 
       <KpiStrip items={kpis} compareText={`Pills compare the last ${PERIOD} days with the ${PERIOD} days before`} />
 

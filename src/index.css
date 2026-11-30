@@ -44,3 +44,11 @@ body {
     color: #4a4744;
   }
 }
+
+/* Printing the report: show only the report window, not the dashboard behind it */
+@media print {
+  body:has(.report-print) > #root { display: none; }
+  .report-print { position: static; background: none; padding: 0; overflow: visible; }
+  .report-print .card { box-shadow: none; border: none; max-width: none; }
+  .no-print { display: none !important; }
+}

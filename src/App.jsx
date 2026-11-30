@@ -7,7 +7,6 @@ import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
 import OverviewPage from './pages/OverviewPage'
 import ViolationsPage from './pages/ViolationsPage'
-import ReportsPage from './pages/ReportsPage'
 import SettingsPage from './pages/SettingsPage'
 
 // Loaded only when opened, because the model runtime (ONNX Runtime Web) is large
@@ -23,7 +22,8 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="/" element={<OverviewPage />} />
             <Route path="/violations" element={<ViolationsPage />} />
-            <Route path="/reports" element={<ReportsPage />} />
+            {/* The old Reports page is now the "Generate report" button on the Overview */}
+            <Route path="/reports" element={<Navigate to="/" replace />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route
               path="/detect"
